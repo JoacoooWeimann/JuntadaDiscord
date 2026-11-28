@@ -1,0 +1,11 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "juntada": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'PEGAR_TU_UID'",
+      ".validate": "newData.hasChildren(['data', 'at']) && newData.child('data').isString() && newData.child('data').val().length < 200000"
+    }
+  }
+}

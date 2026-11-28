@@ -104,6 +104,14 @@ button.t{background:var(--t);color:#fff}
 .chip button{min-height:32px;min-width:32px;padding:0;background:transparent;color:var(--mute)}
 .addpun{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
 footer{text-align:center;color:var(--mute);font-size:14px;padding:24px 16px 40px}
+.auth{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px}
+.auth code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink);word-break:break-all}
+.mode{display:inline-block;font-weight:800;font-size:14px;padding:4px 12px;border-radius:99px;margin:0 0 14px;background:color-mix(in srgb,var(--bg) 15%,transparent)}
+.mode.live{background:var(--t);color:#fff}
+/* modo espectador: se ve todo en vivo pero no hay nada para tocar */
+body.viewer :is(#editAg,#agActions,.actions,.win,.addrow,.addpun,.board .btns,.chip button,#hintP){display:none!important}
+body.viewer .groups button{pointer-events:none}
+body.viewer .when input{pointer-events:none;opacity:.85}
 @media(max-width:900px){.hero .wrap,.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.groups{grid-template-columns:minmax(0,1fr)}.agenda.edit li{grid-template-columns:minmax(0,1fr) 44px}.agenda.edit li>*:nth-child(1){grid-column:1/-1}.addrow{grid-template-columns:minmax(0,1fr) auto}.addrow button{grid-column:1/-1}}
 @media(max-width:420px){.teams,.when,.win{grid-template-columns:minmax(0,1fr)}
@@ -118,6 +126,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:24px 16px 40px
 <header class="band hero">
   <div class="wrap">
     <div>
+      <p class="mode" id="mode" hidden></p>
       <h1>Noche legendaria de Discord</h1>
       <p class="sub" id="dateline">Torneo por puntos: cada juego suma, se corona un campeón y el último gira la ruleta de castigos.</p>
       <div class="bomb">
@@ -143,7 +152,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:24px 16px 40px
 
     <section class="card wide" aria-labelledby="h-players">
       <h2 id="h-players">¿Quién se une hoy?</h2>
-      <p class="hint">Tocá un nombre para marcar si viene o no. Los tachados no entran en los sorteos ni en la tabla.</p>
+      <p class="hint" id="hintP">Tocá un nombre para marcar si viene o no. Los tachados no entran en los sorteos ni en la tabla.</p>
       <div class="groups">
         <div><h3>Juegan counter</h3><div class="pills" id="gCS"></div></div>
         <div><h3>No juegan counter</h3><div class="pills" id="gNo"></div></div>
@@ -195,9 +204,17 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:24px 16px 40px
 
   </div>
 </main>
-<footer>Compartí pantalla con esta pestaña en el Discord así todos ven los sorteos y la tabla en vivo, o usá «Copiar para Discord» y pegalo en el canal. La escuadra, la agenda y los puntos se guardan en este navegador para la próxima juntada.</footer>
+<footer>
+  <span id="foot">Compartí pantalla con esta pestaña en el Discord así todos ven los sorteos y la tabla en vivo, o usá «Copiar para Discord» y pegalo en el canal. La escuadra, la agenda y los puntos se guardan en este navegador para la próxima juntada.</span>
+  <div class="auth" id="auth" hidden>
+    <span id="authMsg"></span>
+    <button class="ghost" id="login">Entrar como admin</button>
+    <button class="ghost" id="copyUid" hidden>Copiar UID</button>
+    <button class="ghost" id="logout" hidden>Salir</button>
+  </div>
+</footer>
 
-<script>
+<script type="module">
 {
 const DEF_AGENDA=[
   {t:"20:00",n:"Llegada + Gartic Phone",d:"Entran todos al voice, teléfono descompuesto dibujado para calentar",w:"Todos"},
@@ -216,7 +233,9 @@ const NO=["Mateo","Luna","Rama","Ibo","Alexis"];
 const DEF_PUN=["Apodo votado por 1 semana","Foto de perfil votada","Canta 30 seg en el voice","Próxima ronda solo cuchillo","Sensi al máximo 1 mapa","10 min con acento español","Elige el grupo","Se salva, ¡qué orto!"];
 const COLORS=["#2b5aa3","#c9561c","#3e7d4f","#a37400","#7a3e8f","#b23a48","#2f7f86","#5c4a2e"];
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* syncHook lo pone Firebase cuando el admin está conectado: cada cambio guardado se sube a la base */
+let syncHook=null;
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(syncHook)syncHook()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -228,7 +247,11 @@ let agenda=load("nl2_agenda",clone(DEF_AGENDA));
 let puns=load("nl2_puns",DEF_PUN);
 let teams=load("nl2_teams",null);
 let when=load("nl2_when",{date:today(),start:"20:00",end:"05:00"});
+let lastSpin=load("nl2_spin",null);
 let editAg=false,editP=false,rot=0;
+/* canEdit=false es el modo espectador: ve todo en vivo pero no puede tocar nada */
+let canEdit=true;
+const params=new URLSearchParams(location.search);
 const present=()=>players.filter(p=>p.in);
 const persist=()=>save("nl2_players",players);
 
@@ -241,8 +264,10 @@ const range=()=>{
 };
 /* si la fecha guardada es de una juntada que ya terminó hace más de 12 h, se pasa a hoy
    (si no, la página quedaba clavada en "Terminó" para siempre) */
-{const [,e]=range();if(!isNaN(e)&&Date.now()-e>12*3600e3){when.date=today();save("nl2_when",when)}}
-$("date").value=when.date;$("start").value=when.start;$("end").value=when.end;
+const rollDate=()=>{const [,e]=range();if(!isNaN(e)&&Date.now()-e>12*3600e3){when.date=today();if(canEdit)save("nl2_when",when)}};
+rollDate();
+const fillWhen=()=>{$("date").value=when.date;$("start").value=when.start;$("end").value=when.end};
+fillWhen();
 ["date","start","end"].forEach(id=>$(id).addEventListener("change",()=>{when[id]=$(id).value;save("nl2_when",when);sortAg();lastLive=null;tick();if(!editAg)renderAgenda()}));
 const fmt=sec=>{const p=n=>String(n).padStart(2,"0");const d=Math.floor(sec/86400);const h=Math.floor(sec%86400/3600);return (d?d+"d ":"")+`${p(h)}:${p(Math.floor(sec%3600/60))}:${p(sec%60)}`};
 let lastLive=null;
@@ -293,7 +318,7 @@ const renderPlayers=()=>{
   $("addP").hidden=!editP;$("editP").textContent=editP?"Listo":"Editar escuadra";
 };
 document.querySelector(".groups").addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;
+  const b=e.target.closest("button");if(!b||!canEdit)return;
   if(b.dataset.tog!=null){const p=players[+b.dataset.tog];p.in=!p.in}
   else if(b.dataset.swap!=null){const p=players[+b.dataset.swap];p.cs=!p.cs}
   else if(b.dataset.rm!=null){players.splice(+b.dataset.rm,1)}
@@ -402,14 +427,14 @@ $("copyBoard").addEventListener("click",()=>{
   copy(`🏆 **Tabla de la noche legendaria**\n${rows.join("\n")}`,"boardMsg");
 });
 $("board").addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;
+  const b=e.target.closest("button");if(!b||!canEdit)return;
   const p=players[+b.dataset.i];p.pts=Math.max(0,p.pts+ +b.dataset.d);persist();renderBoard();
 });
 let armed=false,armT=0;const rb=$("reset"),rbText=rb.textContent;
 rb.addEventListener("click",()=>{
   clearTimeout(armT);
   if(!armed){armed=true;rb.textContent="¿Seguro? Tocá de nuevo";armT=setTimeout(()=>{armed=false;rb.textContent=rbText},3000);return}
-  players.forEach(p=>p.pts=0);teams=null;save("nl2_teams",null);persist();renderBoard();renderTeams();armed=false;rb.textContent=rbText;
+  players.forEach(p=>p.pts=0);teams=null;lastSpin=null;save("nl2_spin",null);save("nl2_teams",null);persist();renderBoard();renderTeams();armed=false;rb.textContent=rbText;
   $("result").textContent="";
 });
 
@@ -445,18 +470,113 @@ $("addPun").addEventListener("submit",e=>{
   puns.push(v);save("nl2_puns",puns);$("newPun").value="";renderWheel();
 });
 let spinning=false;
-$("spin").addEventListener("click",()=>{
-  if(spinning)return;spinning=true;$("result").textContent="Girando…";
-  const n=puns.length,seg=360/n,i=Math.floor(Math.random()*n),won=puns[i];
-  const v=victimNames(),who=v.length?[v[Math.floor(Math.random()*v.length)]]:[];
-  const target=(360-(i*seg+seg/2)+360)%360;
+const spinText=s=>"💀 "+(s.who?s.who+": ":"")+s.won;
+/* gira hasta el segmento s.i; la usan el admin al tocar y los espectadores cuando llega el giro por la base */
+const animateSpin=s=>{
+  spinning=true;$("result").textContent="Girando…";
+  const seg=360/puns.length,target=(360-(s.i*seg+seg/2)+360)%360;
   rot+=360*6+((target-rot%360)+360)%360;
   $("wheel").style.transform=`rotate(${rot}deg)`;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  setTimeout(()=>{$("result").textContent="💀 "+(who.length?who.join(" / ")+": ":"")+won;spinning=false},reduced?50:4300);
+  setTimeout(()=>{$("result").textContent=spinText(s);spinning=false},reduced?50:4300);
+};
+/* deja la ruleta quieta en el resultado, sin animación (al cargar la página) */
+const showSpin=s=>{
+  if(!s||s.i>=puns.length){$("result").textContent="";return}
+  const seg=360/puns.length;rot=(360-(s.i*seg+seg/2)+360)%360;
+  const w=$("wheel");w.style.transition="none";w.style.transform=`rotate(${rot}deg)`;w.getBoundingClientRect();w.style.transition="";
+  $("result").textContent=spinText(s);
+};
+$("spin").addEventListener("click",()=>{
+  if(spinning||!canEdit)return;
+  const i=Math.floor(Math.random()*puns.length),v=victimNames();
+  lastSpin={id:Date.now(),i,won:puns[i],who:v.length?v[Math.floor(Math.random()*v.length)]:""};
+  save("nl2_spin",lastSpin);animateSpin(lastSpin);
 });
 
-sortAg();renderPlayers();renderBoard();renderTeams();renderWheel();tick();setInterval(tick,1000);
+/* modo admin / espectador */
+const setMode=(edit,label)=>{
+  canEdit=edit;document.body.classList.toggle("viewer",!edit);
+  if(!edit){editAg=false;editP=false}
+  ["date","start","end"].forEach(id=>$(id).disabled=!edit);
+  $("mode").hidden=!label;$("mode").textContent=label||"";$("mode").classList.toggle("live",!edit);
+  renderAll();
+};
+const renderAll=()=>{fillWhen();sortAg();lastLive=null;renderPlayers();renderBoard();renderTeams();renderWheel();tick()};
+const getState=()=>({players,agenda,puns,teams,when,spin:lastSpin});
+/* carga un estado que vino de la base. animate=true hace girar la ruleta si hay un giro nuevo */
+const applyState=(s,animate)=>{
+  players=s.players||players;agenda=s.agenda||agenda;puns=s.puns||puns;teams=s.teams||null;when=s.when||when;
+  const prev=lastSpin;lastSpin=s.spin||null;
+  rollDate();renderAll();
+  if(lastSpin&&animate&&(!prev||prev.id!==lastSpin.id))animateSpin(lastSpin);
+  else if(!spinning)showSpin(lastSpin);
+};
+
+renderAll();showSpin(lastSpin);setInterval(tick,1000);
+/* ?vista muestra la página como la ven los demás (sirve para probar sin Firebase) */
+if(params.has("vista"))setMode(false,"👀 Vista de espectador");
+
+/* ---------- Firebase: el admin edita, el resto mira en vivo ----------
+   Si firebase-config.js no está completo, la página funciona sola en este navegador como siempre. */
+const startFirebase=async()=>{
+  let cfg;
+  try{cfg=await import("./firebase-config.js")}catch(e){return}
+  if(!cfg.firebaseConfig||!cfg.firebaseConfig.apiKey||!cfg.firebaseConfig.databaseURL)return;
+  const base="https://www.gstatic.com/firebasejs/10.12.2/";
+  const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},{getDatabase,ref,onValue,set,serverTimestamp}]=
+    await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-database.js")]);
+  const app=initializeApp(cfg.firebaseConfig),auth=getAuth(app),node=ref(getDatabase(app),"juntada");
+  const forceView=params.has("vista");
+  let gotSnap=false,remote=null,user=null,adminReady=false,appliedOnce=false,pushT=0;
+
+  $("auth").hidden=false;
+  $("foot").textContent="Esta página se actualiza sola: lo que carga el admin lo ven todos en vivo.";
+  setMode(false,"📡 Conectando…");
+
+  const isAdmin=()=>!!user&&!forceView&&user.uid===cfg.ADMIN_UID;
+  /* se guarda el estado como texto: Firebase borra los arrays vacíos y los null, y eso rompía los equipos */
+  const push=()=>{clearTimeout(pushT);pushT=setTimeout(()=>{
+    set(node,{data:JSON.stringify(getState()),at:serverTimestamp()})
+      .catch(e=>{$("authMsg").textContent="No se pudo guardar en la base ("+(e.code||e.message)+"). Revisá las reglas y tu UID."});
+  },250)};
+  const renderAuth=()=>{
+    $("login").hidden=!!user;$("logout").hidden=!user;
+    $("copyUid").hidden=!user||isAdmin();
+    $("authMsg").textContent=!user?"¿Sos el admin?"
+      :isAdmin()?`Admin: ${user.displayName||user.email}`
+      :forceView?"Vista de espectador (sacá ?vista de la dirección para editar)."
+      :!cfg.ADMIN_UID?`Falta poner tu UID en firebase-config.js: ${user.uid}`
+      :"Tu cuenta no es la del admin: solo podés mirar.";
+  };
+  const reconcile=()=>{
+    renderAuth();
+    if(!gotSnap)return;
+    if(isAdmin()){
+      // el admin es el único que escribe: toma lo de la base una vez y después manda él (si no, el eco de sus propios cambios le borraba lo que estaba tipeando)
+      if(!adminReady){
+        adminReady=true;
+        if(remote)applyState(remote,false);
+        syncHook=push;setMode(true,"✏️ Modo admin · los cambios se ven en vivo");
+        if(!remote)push();
+      }
+      return;
+    }
+    adminReady=false;syncHook=null;
+    setMode(false,remote?"🔴 En vivo":"⏳ Todavía no hay datos de la juntada");
+    if(remote){applyState(remote,appliedOnce);appliedOnce=true}
+  };
+  onValue(node,snap=>{
+    const v=snap.val();
+    try{remote=v&&v.data?JSON.parse(v.data):null}catch(e){remote=null}
+    gotSnap=true;reconcile();
+  },err=>{setMode(false,"⚠️ No se pudo conectar a la base");console.error(err)});
+  onAuthStateChanged(auth,u=>{user=u;reconcile()});
+  $("login").addEventListener("click",()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$("authMsg").textContent="No se pudo entrar ("+(e.code||e.message)+")."}));
+  $("logout").addEventListener("click",()=>signOut(auth));
+  $("copyUid").addEventListener("click",()=>user&&copy(user.uid,"authMsg").then(()=>setTimeout(renderAuth,4100)));
+};
+startFirebase();
 }
 </script>
 </body>
