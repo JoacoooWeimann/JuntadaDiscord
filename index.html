@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Noche Legendaria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Barlow:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bardo de amigos, tono de torneo de barrio con HUD de counter
+   IDEA: la pantalla del scoreboard del CS en Dust2
+   PICTURE: cuenta regresiva gigante tipo bomba plantada + agenda con horas colgadas que marca el bloque en vivo
+   COLOUR and TYPE: arena Dust2, tinta oscura, azul CT y naranja T; Black Ops One + Barlow
+   LAYOUT: banda superior con countdown y agenda, después tarjetas de herramientas en grilla */
+:root{color-scheme:light dark;
+--bg:light-dark(#ecdcb8,#1f1b14);--panel:light-dark(#f7eedb,#2b261c);--ink:light-dark(#231d12,#f1e6cc);
+--mute:light-dark(#6b5c40,#b9a984);--line:light-dark(#d2bd8f,#4a3f2c);
+--ct:light-dark(#2b5aa3,#6f9be0);--t:light-dark(#c9561c,#f0884f);--gold:light-dark(#a37400,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Black Ops One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:26px;margin-bottom:12px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--ink);color:var(--bg)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.sub{color:color-mix(in srgb,var(--bg) 75%,transparent);margin:10px 0 22px;font-size:17px}
+.bomb{border:3px solid var(--t);border-radius:14px;padding:18px 20px;background:color-mix(in srgb,var(--t) 12%,var(--ink))}
+.bomb small{display:block;font-weight:600;color:var(--t)}
+.clock{font-family:"Black Ops One",monospace;font-size:clamp(40px,8vw,84px);line-height:1;letter-spacing:2px;color:var(--t);white-space:nowrap}
+.when{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.when label{font-size:13px;font-weight:600;color:color-mix(in srgb,var(--bg) 75%,transparent)}
+.hero input,.hero select{background:var(--ink);color:var(--bg);border-color:color-mix(in srgb,var(--bg) 30%,transparent)}
+.agendahead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.agendahead h2{margin:0;color:var(--bg)}
+.hero button.ghost{color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+.agenda{list-style:none;margin:0;padding:0}
+.agenda li{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 8px;border-bottom:1px solid color-mix(in srgb,var(--bg) 18%,transparent);border-radius:8px}
+.agenda li.now{background:color-mix(in srgb,var(--t) 25%,var(--ink));border-bottom-color:transparent}
+.agenda b{font-family:"Black Ops One";font-size:21px;color:var(--gold);white-space:nowrap}
+.agenda strong{font-size:18px}
+.agenda span.d{display:block;font-size:14px;color:color-mix(in srgb,var(--bg) 70%,transparent)}
+.tag{font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.tag.CS{background:var(--t);color:#fff}.tag.Resto{background:var(--ct);color:#fff}
+.agenda.edit li{grid-template-columns:110px minmax(0,1fr) 100px 44px;align-items:center}
+.agenda.edit .two{display:grid;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:20px}
+.card.wide{grid-column:1/-1}
+.hint{color:var(--mute);font-size:14px;margin:-6px 0 12px}
+input,button,select{font:inherit;font-size:16px}
+input[type=text],input[type=time],input[type=date],select{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+button{min-height:44px;padding:8px 16px;border-radius:8px;border:0;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.t{background:var(--t);color:#fff}
+.x{min-width:44px;padding:0;background:transparent;color:inherit;border:2px solid currentColor;opacity:.6}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.groups h3{margin:0 0 8px;font-size:15px;font-weight:800}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--line);background:transparent;color:var(--mute);border-radius:99px;padding:6px 14px;min-height:44px;font-weight:800;text-decoration:line-through}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink);text-decoration:none}
+.pill.on.cs{background:var(--t);border-color:var(--t);color:#fff}
+.pillwrap{display:inline-flex;gap:2px;align-items:center}
+.pillwrap .mini{min-height:44px;min-width:44px;padding:0 8px;font-size:13px;background:transparent;color:var(--mute);border:1px dashed var(--line);border-radius:99px}
+.count{font-weight:800;margin:14px 0 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:14px;align-items:center}
+.addrow label{display:flex;gap:6px;align-items:center;font-weight:600;white-space:nowrap;min-height:44px}
+.addrow input[type=checkbox]{width:20px;height:20px;accent-color:var(--t)}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.team{border-radius:10px;padding:14px;color:#fff;min-height:150px}
+.team.a{background:var(--ct)}.team.b{background:var(--t)}
+.team h3{margin:0 0 8px;font-family:"Black Ops One";font-weight:400;font-size:20px}
+.team ul{margin:0;padding-left:18px}
+.caster{margin-top:12px;padding:12px 14px;border:2px dashed var(--line);border-radius:10px;display:grid;gap:4px}
+.empty{color:var(--mute);font-style:italic}
+.board{width:100%;border-collapse:collapse}
+.board td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.board .pos{font-family:"Black Ops One";width:36px;color:var(--mute)}
+.board .pts{font-family:"Black Ops One";font-size:24px;text-align:right;width:52px}
+.board .btns{text-align:right;white-space:nowrap}
+.board .btns button{min-width:44px;padding:6px 8px;margin-left:4px}
+.board tr.lead td{color:var(--gold)}
+.wheelbox{display:grid;place-items:center;position:relative;margin:4px auto 14px;width:min(100%,340px);aspect-ratio:1}
+.wheelbox svg{width:100%;height:100%;transition:transform 4.2s cubic-bezier(.17,.67,.12,1)}
+.pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border:16px solid transparent;border-top:26px solid var(--ink);z-index:2}
+.result{font-weight:800;font-size:20px;text-align:center;min-height:32px}
+.punlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 4px 2px 12px;font-size:14px}
+.chip button{min-height:32px;min-width:32px;padding:0;background:transparent;color:var(--mute)}
+.addpun{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:24px 16px 40px}
+@media(max-width:900px){.hero .wrap,.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.groups{grid-template-columns:minmax(0,1fr)}.agenda.edit li{grid-template-columns:minmax(0,1fr) 44px}.agenda.edit li>*:nth-child(1){grid-column:1/-1}.addrow{grid-template-columns:minmax(0,1fr) auto}.addrow button{grid-column:1/-1}}
+@media(max-width:420px){.teams,.when{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.wheelbox svg{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Noche legendaria de Discord</h1>
+      <p class="sub" id="dateline">Torneo por puntos: cada juego suma, se corona un campeón y el último gira la ruleta de castigos.</p>
+      <div class="bomb" aria-live="polite">
+        <small id="clocklabel">La bomba explota en</small>
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="when">
+          <div><label for="date">Día</label><input type="date" id="date"></div>
+          <div><label for="start">Arranca</label><input type="time" id="start"></div>
+          <div><label for="end">Termina</label><input type="time" id="end"></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="agendahead"><h2>Agenda</h2><button class="ghost" id="editAg">Editar agenda</button></div>
+      <ol class="agenda" id="agenda"></ol>
+      <div class="actions" id="agActions" hidden><button class="ghost" id="addAg">+ Sumar bloque</button><button class="t" id="resetAg">Volver a la agenda original</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap grid">
+
+    <section class="card wide" aria-labelledby="h-players">
+      <h2 id="h-players">¿Quién se une hoy?</h2>
+      <p class="hint">Tocá un nombre para marcar si viene o no. Los tachados no entran en los sorteos ni en la tabla.</p>
+      <div class="groups">
+        <div><h3>Juegan counter</h3><div class="pills" id="gCS"></div></div>
+        <div><h3>No juegan counter</h3><div class="pills" id="gNo"></div></div>
+      </div>
+      <p class="count" id="count"></p>
+      <div class="actions">
+        <button class="ghost" id="allIn">Vienen todos</button>
+        <button class="ghost" id="allOut">Desmarcar todos</button>
+        <button class="ghost" id="editP">Editar escuadra</button>
+      </div>
+      <form class="addrow" id="addP" hidden>
+        <input type="text" id="newName" placeholder="Nombre nuevo" maxlength="20" aria-label="Nombre nuevo">
+        <label><input type="checkbox" id="newCS" checked> Juega CS</label>
+        <button>Agregar</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="h-teams">
+      <h2 id="h-teams">Sorteo de equipos</h2>
+      <p class="hint">Para el CS se mezclan solo los que juegan counter. Para Codenames, Among Us o lo que sea, se mezclan todos los que vienen.</p>
+      <div class="teams">
+        <div class="team a"><h3 id="nA">CT</h3><ul id="tA"></ul></div>
+        <div class="team b"><h3 id="nB">T</h3><ul id="tB"></ul></div>
+      </div>
+      <div class="caster" id="caster"></div>
+      <div class="actions"><button class="t" id="drawCS">Sortear CS2</button><button id="drawAll">Sortear equipos con todos</button></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-board">
+      <h2 id="h-board">Tabla del torneo</h2>
+      <p class="hint">1° suma 3, 2° suma 2, 3° suma 1. En el CS, cada uno del equipo ganador suma 3.</p>
+      <table class="board"><tbody id="board"></tbody></table>
+      <div class="actions"><button class="ghost" id="reset">Nueva juntada: borrar puntos y equipos</button></div>
+    </section>
+
+    <section class="card wide" aria-labelledby="h-wheel">
+      <h2 id="h-wheel">Ruleta de castigos</h2>
+      <p class="hint">Para el último de la tabla. Podés agregar o sacar castigos.</p>
+      <div class="wheelbox"><div class="pointer"></div><svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Ruleta de castigos"></svg></div>
+      <div class="result" id="result" aria-live="polite"></div>
+      <div class="actions" style="justify-content:center"><button class="t" id="spin">Girar ruleta</button></div>
+      <div class="punlist" id="punlist"></div>
+      <form class="addpun" id="addPun"><input type="text" id="newPun" placeholder="Nuevo castigo" maxlength="40" aria-label="Nuevo castigo"><button>Agregar</button></form>
+    </section>
+
+  </div>
+</main>
+<footer>Compartí esta pestaña en el Discord así todos ven los sorteos y la tabla en vivo. La escuadra, la agenda y los puntos se guardan en este navegador para la próxima juntada.</footer>
+
+<script>
+{
+const DEF_AGENDA=[
+  {t:"20:00",n:"Llegada + Gartic Phone",d:"Entran todos al voice, teléfono descompuesto dibujado para calentar",w:"Todos"},
+  {t:"21:00",n:"Among Us",d:"Entran hasta 15, así que van todos. Nadie es inocente",w:"Todos"},
+  {t:"22:30",n:"Corte para comer",d:"Pizza, birra y se gira la ruleta con el último hasta ahora",w:"Todos"},
+  {t:"23:15",n:"CS2: el plato fuerte",d:"Sorteo de equipos. Si son impares, el que sobra relata",w:"CS"},
+  {t:"23:15",n:"Liga paralela",d:"Golf With Your Friends o Stumble Guys en otro canal, con puntos propios",w:"Resto"},
+  {t:"01:30",n:"Codenames por equipos",d:"Se sortean dos equipos con todos y se juega charlando",w:"Todos"},
+  {t:"02:30",n:"Skribbl.io",d:"Con palabras propias: nombres de ustedes y jodas internas",w:"Todos"},
+  {t:"03:30",n:"CS2 revancha / Jackbox",d:"Los de CS van a la revancha y el resto juega Jackbox desde el celu",w:"Todos"},
+  {t:"04:30",n:"Premiación",d:"Se corona el campeón y el último gira la ruleta de castigos",w:"Todos"},
+  {t:"05:00",n:"Cierre",d:"Captura de la tabla y se fija en el canal",w:"Todos"}
+];
+const CS=["Joaco","Carlos","Benja","Facu","Lazza","Elias","Ian","Valen","Brandon"];
+const NO=["Mateo","Luna","Rama","Ibo","Alexis"];
+const DEF_PUN=["Apodo votado por 1 semana","Foto de perfil votada","Canta 30 seg en el voice","Próxima ronda solo cuchillo","Sensi al máximo 1 mapa","10 min con acento español","Elige el grupo","Se salva, ¡qué orto!"];
+const COLORS=["#2b5aa3","#c9561c","#3e7d4f","#a37400","#7a3e8f","#b23a48","#2f7f86","#5c4a2e"];
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const toMin=s=>{const [h,m]=String(s||"0:0").split(":").map(Number);return (h||0)*60+(m||0)};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+
+let players=load("nl2_players",[...CS.map(n=>({name:n,cs:true,in:true,pts:0})),...NO.map(n=>({name:n,cs:false,in:true,pts:0}))]);
+let agenda=load("nl2_agenda",clone(DEF_AGENDA));
+let puns=load("nl2_puns",DEF_PUN);
+let teams=load("nl2_teams",null);
+let when=load("nl2_when",{date:today(),start:"20:00",end:"05:00"});
+let editAg=false,editP=false,rot=0;
+const present=()=>players.filter(p=>p.in);
+const persist=()=>save("nl2_players",players);
+
+/* reloj y fecha */
+$("date").value=when.date;$("start").value=when.start;$("end").value=when.end;
+["date","start","end"].forEach(id=>$(id).addEventListener("change",()=>{when[id]=$(id).value;save("nl2_when",when);tick();renderAgenda()}));
+const range=()=>{
+  const s=new Date(`${when.date||today()}T${when.start||"20:00"}`);
+  let e=new Date(`${when.date||today()}T${when.end||"05:00"}`);
+  if(e<=s)e=new Date(e.getTime()+864e5);
+  return [s,e];
+};
+const fmt=sec=>{const p=n=>String(n).padStart(2,"0");const d=Math.floor(sec/86400);const h=Math.floor(sec%86400/3600);return (d?d+"d ":"")+`${p(h)}:${p(Math.floor(sec%3600/60))}:${p(sec%60)}`};
+let lastLive=null;
+const tick=()=>{
+  const [s,e]=range(),now=Date.now();
+  try{$("dateline").textContent=s.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"}).replace(/^./,c=>c.toUpperCase())+` · de ${when.start} a ${when.end}. Torneo por puntos: cada juego suma, se corona un campeón y el último gira la ruleta.`}catch(err){}
+  let live=false;
+  if(isNaN(s)){$("clock").textContent="--:--:--";return}
+  if(now<s){$("clocklabel").textContent="La bomba explota en";$("clock").textContent=fmt(Math.floor((s-now)/1000))}
+  else if(now<e){live=true;$("clocklabel").textContent="Noche en juego · termina en";$("clock").textContent=fmt(Math.floor((e-now)/1000))}
+  else{$("clocklabel").textContent="Terminó";$("clock").textContent="¡LEGENDARIA!"}
+  const cur=live?Math.floor((now-s)/60000):-1;
+  if(cur!==lastLive){lastLive=cur;if(!editAg)renderAgenda()}
+};
+
+/* agenda */
+const offs=t=>(toMin(t)-toMin(when.start)+1440)%1440;
+const sortAg=()=>agenda.sort((a,b)=>offs(a.t)-offs(b.t));
+const renderAgenda=()=>{
+  const el=$("agenda");el.classList.toggle("edit",editAg);
+  $("agActions").hidden=!editAg;$("editAg").textContent=editAg?"Listo":"Editar agenda";
+  if(editAg){
+    el.innerHTML=agenda.map((a,i)=>`<li>
+      <input type="time" data-i="${i}" data-k="t" value="${esc(a.t)}" aria-label="Hora">
+      <div class="two"><input type="text" data-i="${i}" data-k="n" value="${esc(a.n)}" maxlength="40" aria-label="Juego"><input type="text" data-i="${i}" data-k="d" value="${esc(a.d)}" maxlength="90" aria-label="Detalle"></div>
+      <select data-i="${i}" data-k="w" aria-label="Para quién">${["Todos","CS","Resto"].map(o=>`<option ${o===a.w?"selected":""}>${o}</option>`).join("")}</select>
+      <button class="x" data-del="${i}" aria-label="Sacar bloque">✕</button></li>`).join("");
+    return;
+  }
+  const live=lastLive!=null&&lastLive>=0;
+  let curIdx=[];
+  if(live){let best=-1;agenda.forEach(a=>{const o=offs(a.t);if(o<=lastLive&&o>best)best=o});agenda.forEach((a,i)=>{if(offs(a.t)===best)curIdx.push(i)})}
+  el.innerHTML=agenda.map((a,i)=>`<li class="${curIdx.includes(i)?"now":""}"><b>${esc(a.t)}</b><div><strong>${esc(a.n)}</strong><span class="d">${esc(a.d)}</span></div><span class="tag ${esc(a.w)}">${a.w==="Resto"?"No CS":esc(a.w)}</span></li>`).join("");
+};
+$("editAg").addEventListener("click",()=>{if(editAg){sortAg();save("nl2_agenda",agenda)}editAg=!editAg;renderAgenda()});
+$("agenda").addEventListener("input",e=>{const i=e.target.dataset.i;if(i==null)return;agenda[+i][e.target.dataset.k]=e.target.value;save("nl2_agenda",agenda)});
+$("agenda").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;agenda.splice(+b.dataset.del,1);save("nl2_agenda",agenda);renderAgenda()});
+$("addAg").addEventListener("click",()=>{agenda.push({t:when.end||"04:00",n:"Nuevo juego",d:"",w:"Todos"});save("nl2_agenda",agenda);renderAgenda()});
+$("resetAg").addEventListener("click",()=>{agenda=clone(DEF_AGENDA);save("nl2_agenda",agenda);renderAgenda()});
+
+/* escuadra */
+const pillHTML=(p,i)=>`<span class="pillwrap"><button class="pill ${p.in?"on":""} ${p.cs?"cs":""}" data-tog="${i}" aria-pressed="${p.in}">${esc(p.name)}</button>${editP?`<button class="mini" data-swap="${i}" aria-label="Cambiar de grupo a ${esc(p.name)}">⇄</button><button class="mini" data-rm="${i}" aria-label="Sacar a ${esc(p.name)}">✕</button>`:""}</span>`;
+const renderPlayers=()=>{
+  $("gCS").innerHTML=players.map((p,i)=>p.cs?pillHTML(p,i):"").join("")||`<span class="empty">Nadie</span>`;
+  $("gNo").innerHTML=players.map((p,i)=>!p.cs?pillHTML(p,i):"").join("")||`<span class="empty">Nadie</span>`;
+  const pr=present();
+  $("count").textContent=`Vienen ${pr.length} de ${players.length} · ${pr.filter(p=>p.cs).length} juegan CS · ${pr.filter(p=>!p.cs).length} en la liga paralela`;
+  $("addP").hidden=!editP;$("editP").textContent=editP?"Listo":"Editar escuadra";
+};
+document.querySelector(".groups").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.tog!=null){const p=players[+b.dataset.tog];p.in=!p.in}
+  else if(b.dataset.swap!=null){const p=players[+b.dataset.swap];p.cs=!p.cs}
+  else if(b.dataset.rm!=null){players.splice(+b.dataset.rm,1)}
+  persist();renderPlayers();renderBoard();
+});
+$("allIn").addEventListener("click",()=>{players.forEach(p=>p.in=true);persist();renderPlayers();renderBoard()});
+$("allOut").addEventListener("click",()=>{players.forEach(p=>p.in=false);persist();renderPlayers();renderBoard()});
+$("editP").addEventListener("click",()=>{editP=!editP;renderPlayers()});
+$("addP").addEventListener("submit",e=>{
+  e.preventDefault();const n=$("newName").value.trim();
+  if(n&&players.length<30){players.push({name:n,cs:$("newCS").checked,in:true,pts:0});$("newName").value="";persist();renderPlayers();renderBoard()}
+});
+
+/* equipos */
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const renderTeams=()=>{
+  const li=a=>a&&a.length?a.map(n=>`<li>${esc(n)}</li>`).join(""):`<li class="empty" style="list-style:none;margin-left:-18px">A sortear</li>`;
+  const cs=!teams||teams.mode==="cs";
+  $("nA").textContent=cs?"CT":"Equipo azul";$("nB").textContent=cs?"T":"Equipo naranja";
+  $("tA").innerHTML=li(teams&&teams.a);$("tB").innerHTML=li(teams&&teams.b);
+  if(!teams){$("caster").innerHTML=`<span class="empty">Si los de counter son impares, el que sobra queda de relator oficial.</span>`;return}
+  let h="";
+  if(teams.caster)h+=`<div>🎙️ <b>Relator oficial:</b> ${esc(teams.caster)}</div>`;
+  if(teams.rest&&teams.rest.length)h+=`<div>🏌️ <b>Liga paralela:</b> ${teams.rest.map(esc).join(", ")}</div>`;
+  $("caster").innerHTML=h||`<span class="empty">Equipos parejos, no sobra nadie.</span>`;
+};
+$("drawCS").addEventListener("click",()=>{
+  const pr=present(),cs=shuffle(pr.filter(p=>p.cs).map(p=>p.name));
+  const caster=cs.length%2?cs.pop():null,h=cs.length/2;
+  teams={mode:"cs",a:cs.slice(0,h),b:cs.slice(h),caster,rest:pr.filter(p=>!p.cs).map(p=>p.name)};
+  save("nl2_teams",teams);renderTeams();
+});
+$("drawAll").addEventListener("click",()=>{
+  const all=shuffle(present().map(p=>p.name)),h=Math.ceil(all.length/2);
+  teams={mode:"all",a:all.slice(0,h),b:all.slice(h),caster:null,rest:[]};
+  save("nl2_teams",teams);renderTeams();
+});
+
+/* tabla */
+const renderBoard=()=>{
+  const order=players.map((p,i)=>({...p,i})).filter(p=>p.in).sort((a,b)=>b.pts-a.pts);
+  const top=order.length?order[0].pts:0;
+  $("board").innerHTML=order.length?order.map((p,r)=>{const lead=p.pts>0&&p.pts===top;return `<tr class="${lead?"lead":""}">
+    <td class="pos">${lead?"👑":r+1}</td><td>${esc(p.name)}</td><td class="pts">${p.pts}</td>
+    <td class="btns"><button class="ghost" data-i="${p.i}" data-d="-1" aria-label="Restar 1 a ${esc(p.name)}">−1</button><button class="ghost" data-i="${p.i}" data-d="1" aria-label="Sumar 1 a ${esc(p.name)}">+1</button><button data-i="${p.i}" data-d="3" aria-label="Sumar 3 a ${esc(p.name)}">+3</button></td></tr>`}).join("")
+    :`<tr><td class="empty">Marcá quién viene para armar la tabla.</td></tr>`;
+};
+$("board").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const p=players[+b.dataset.i];p.pts=Math.max(0,p.pts+ +b.dataset.d);persist();renderBoard();
+});
+let armed=false;const rb=$("reset"),rbText=rb.textContent;
+rb.addEventListener("click",()=>{
+  if(!armed){armed=true;rb.textContent="¿Seguro? Tocá de nuevo";setTimeout(()=>{armed=false;rb.textContent=rbText},3000);return}
+  players.forEach(p=>p.pts=0);teams=null;save("nl2_teams",null);persist();renderBoard();renderTeams();armed=false;rb.textContent=rbText;
+});
+
+/* ruleta */
+const renderWheel=()=>{
+  const n=puns.length,seg=360/n,cx=150,cy=150,r=146;
+  const pt=a=>[cx+r*Math.sin(a*Math.PI/180),cy-r*Math.cos(a*Math.PI/180)];
+  $("wheel").innerHTML=puns.map((t,i)=>{
+    const a0=i*seg,a1=(i+1)*seg,[x0,y0]=pt(a0),[x1,y1]=pt(a1),mid=a0+seg/2;
+    const lab=t.length>18?t.slice(0,17)+"…":t;
+    return `<path d="M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${seg>180?1:0} 1 ${x1},${y1} Z" fill="${COLORS[i%COLORS.length]}" stroke="#fff" stroke-width="2"/>`+
+      `<text x="${cx}" y="${cy-r+16}" transform="rotate(${mid} ${cx} ${cy}) rotate(90 ${cx} ${cy-r+16})" fill="#fff" font-family="Barlow" font-weight="800" font-size="${n>8?10:12}" text-anchor="start" dominant-baseline="middle">${esc(lab)}</text>`;
+  }).join("")+`<circle cx="${cx}" cy="${cy}" r="20" fill="#231d12"/><circle cx="${cx}" cy="${cy}" r="8" fill="#c9561c"/>`;
+  $("punlist").innerHTML=puns.map((t,i)=>`<span class="chip">${esc(t)}<button data-i="${i}" aria-label="Sacar ${esc(t)}">✕</button></span>`).join("");
+};
+$("punlist").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||puns.length<=2)return;
+  puns.splice(+b.dataset.i,1);save("nl2_puns",puns);renderWheel();
+});
+$("addPun").addEventListener("submit",e=>{
+  e.preventDefault();const v=$("newPun").value.trim();
+  if(v&&puns.length<12){puns.push(v);save("nl2_puns",puns);$("newPun").value="";renderWheel()}
+});
+let spinning=false;
+$("spin").addEventListener("click",()=>{
+  if(spinning)return;spinning=true;$("result").textContent="Girando…";
+  const n=puns.length,seg=360/n,i=Math.floor(Math.random()*n);
+  const target=(360-(i*seg+seg/2)+360)%360;
+  rot+=360*6+((target-rot%360)+360)%360;
+  $("wheel").style.transform=`rotate(${rot}deg)`;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(()=>{$("result").textContent="💀 "+puns[i];spinning=false},reduced?50:4300);
+});
+
+sortAg();renderPlayers();renderBoard();renderTeams();renderWheel();tick();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
